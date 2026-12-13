@@ -2,7 +2,7 @@
 // CONFIGURATIE: VUL HIER JOUW SUPABASE GEGEVENS IN
 // (Te vinden in Supabase onder: Project Settings > API)
 // ============================================================================
-const SUPABASE_URL = 'https://uthigekzbixmrmzlaupp.supabase.co/rest/v1/';
+const SUPABASE_URL = 'https://uthigekzbixmrmzlaupp.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_Y0u-e0PzjWikJePX_NMPow_1EKSKoKy';
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
