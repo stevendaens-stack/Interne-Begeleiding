@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gedragscoaches & Sanctie-opvolging</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <!-- LOGIN SCHERM -->
+  <div id="auth-screen" class="auth-container">
+    <div class="auth-card">
+      <div class="logo-badge">WICO • Leerlingbegeleiding</div>
+      <h1>Sanctie- &amp; Gedragsopvolging</h1>
+      <p class="subtitle">Log in met je schoolaccount om meldingen te registreren of op te volgen.</p>
+
+      <div class="tabs-auth">
+        <button id="tab-login" class="active" onclick="switchAuthTab('login')">Inloggen</button>
+        <button id="tab-register" onclick="switchAuthTab('register')">Account aanvragen</button>
+      </div>
+
+      <form id="login-form" onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label for="login-email">E-mailadres</label>
+          <input type="email" id="login-email" required placeholder="voornaam.achternaam@school.be" />
+        </div>
+        <div class="form-group">
+          <label for="login-password">Wachtwoord</label>
+          <input type="password" id="login-password" required placeholder="••••••••" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Inloggen</button>
+      </form>
+
+      <form id="register-form" class="hidden" onsubmit="handleRegister(event)">
+        <div class="form-group">
+          <label for="reg-name">Volledige naam</label>
+          <input type="text" id="reg-name" required placeholder="Bijv. Richard Thijs" />
+        </div>
+        <div class="form-group">
+          <label for="reg-email">E-mailadres</label>
+          <input type="email" id="reg-email" required placeholder="voornaam.achternaam@school.be" />
+        </div>
+        <div class="form-group">
+          <label for="reg-password">Kies een wachtwoord (min. 6 tekens)</label>
+          <input type="password" id="reg-password" minlength="6" required placeholder="••••••••" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Registreren</button>
+        <p class="help-text">Na registratie krijg je standaard de rol <strong>Melder</strong>. De beheerder kan je opvolgrechten toekennen.</p>
+      </form>
+
+      <div id="auth-message" class="alert hidden"></div>
+    </div>
+  </div>
+
+  <!-- HOOFDAPPLICATIE -->
+  <div id="app-screen" class="hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="brand">Gedragscoaches</span>
+        <nav class="main-nav">
+          <button class="nav-btn active" data-view="open" onclick="switchView('open')">
+            Openstaand <span id="badge-open" class="badge">0</span>
+          </button>
+          <button class="nav-btn opvolger-only hidden" data-view="escalations" onclick="switchView('escalations')">
+            Meermaals sanctie <span id="badge-escalations" class="badge badge-warn">0</span>
+          </button>
+          <button class="nav-btn" data-view="student" onclick="switchView('student')">
+            Leerlingfiche
+          </button>
+          <button class="nav-btn" data-view="archive" onclick="switchView('archive')">
+            Archief (Afgehandeld)
+          </button>
+          <button class="nav-btn admin-only hidden" data-view="admin" onclick="switchView('admin')">
+            Beheer &amp; Rechten
+          </button>
+        </nav>
+      </div>
+      <div class="topbar-right">
+        <button class="btn btn-primary" onclick="openNewModal()">+ Nieuwe melding</button>
+        <div class="user-pill">
+          <span id="user-name-display">-</span>
+          <span id="user-role-display" class="role-tag">-</span>
+        </div>
+        <button class="btn btn-ghost" onclick="handleLogout()">Uitloggen</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- VIEW 1: OPENSTAANDE MELDINGEN -->
+      <section id="view-open" class="view-section">
+        <div class="toolbar">
+          <div class="filters">
+            <select id="filter-type" onchange="renderIncidents()">
+              <option value="">Alle sanctietypes</option>
+              <option value="Smarttoestel">Smarttoestel</option>
+              <option value="Nablijven">Nablijven</option>
+              <option value="Ochtendmelding">Ochtendmelding</option>
+              <option value="Uit de klas gezet">Uit de klas gezet</option>
+              <option value="Herstelmoment">Herstelmoment</option>
+              <option value="Joggingbroek">Joggingbroek</option>
+              <option value="Refter">Refter</option>
+              <option value="L-code lesuur 5">L-code lesuur 5</option>
+            </select>
+            <select id="filter-coach" onchange="renderIncidents()">
+              <option value="">Alle opvolgers</option>
+            </select>
+            <select id="filter-status" onchange="renderIncidents()">
+              <option value="active">Open + In opvolging + Herkansing</option>
+              <option value="Open">Enkel Open</option>
+              <option value="In opvolging">Enkel In opvolging</option>
+              <option value="Herplannen / Herkansing">Enkel Herkansing</option>
+            </select>
+            <input type="text" id="filter-search" placeholder="Zoek op leerling of klas..." oninput="renderIncidents()" />
+          </div>
+          <button class="btn btn-secondary" onclick="loadAllData()">Vernieuwen</button>
+        </div>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Datum</th>
+                <th>Klas</th>
+                <th>Leerling</th>
+                <th>Type</th>
+                <th>Details / Reden</th>
+                <th>Opvolger</th>
+                <th>Status</th>
+                <th>Aanwezig</th>
+                <th>Opmerking &amp; Maatregel</th>
+                <th class="opvolger-only hidden">Actie</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-open"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- VIEW 2: MEERMAALS SANCTIE (ESCALATIES) -->
+      <section id="view-escalations" class="view-section hidden">
+        <div class="section-header">
+          <div>
+            <h2>Meermaals sanctie (Automatische drempels)</h2>
+            <p class="subtitle">Leerlingen die 2x/3x/4x een joggingbroek droegen of 3x/5x/6x dezelfde sanctie kregen.</p>
+          </div>
+          <label class="checkbox-inline">
+            <input type="checkbox" id="show-completed-escalations" onchange="renderEscalations()" />
+            Toon ook afgeronde escalaties
+          </label>
+        </div>
+
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Klas</th>
+                <th>Leerling</th>
+                <th>Sanctietype</th>
+                <th>Drempel</th>
+                <th>Huidig aantal</th>
+                <th>Ouders gecontacteerd</th>
+                <th>Actie / Notitie</th>
+                <th>Afgerond</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-escalations"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- VIEW 3: LEERLINGFICHE -->
+      <section id="view-student" class="view-section hidden">
+        <div class="card">
+          <h2>Overzicht per leerling</h2>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Kies klas</label>
+              <select id="fiche-class" onchange="populateStudentDropdown('fiche-class', 'fiche-student')"></select>
+            </div>
+            <div class="form-group">
+              <label>Kies leerling</label>
+              <select id="fiche-student" onchange="loadStudentFiche()"></select>
+            </div>
+          </div>
+        </div>
+
+        <div id="fiche-content" class="hidden">
+          <div id="fiche-counters" class="kpi-grid"></div>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Datum</th>
+                  <th>Type</th>
+                  <th>Lesuur / Duur</th>
+                  <th>Reden</th>
+                  <th>Status</th>
+                  <th>Opmerking</th>
+                  <th>Afgesproken maatregel</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-fiche"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: ARCHIEF -->
+      <section id="view-archive" class="view-section hidden">
+        <div class="toolbar">
+          <h2>Archief (Afgehandelde meldingen)</h2>
+          <input type="text" id="archive-search" placeholder="Zoek in archief op naam of klas..." oninput="renderArchive()" />
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Datum</th>
+                <th>Klas</th>
+                <th>Leerling</th>
+                <th>Type</th>
+                <th>Reden</th>
+                <th>Opvolger</th>
+                <th>Opmerking &amp; Maatregel</th>
+                <th class="opvolger-only hidden">Heropenen</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-archive"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- VIEW 5: BEHEER & RECHTEN (ALLEEN BEHEERDER) -->
+      <section id="view-admin" class="view-section hidden">
+        <div class="admin-grid">
+          <div class="card">
+            <h3>Collega's &amp; Rechten toewijzen</h3>
+            <p class="subtitle">Wijs per collega de juiste rol toe: <strong>Melder</strong> (enkel ingeven), <strong>Opvolger</strong> (alles opvolgen) of <strong>Beheerder</strong>.</p>
+            <div class="table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Naam</th>
+                    <th>E-mail</th>
+                    <th>Rol</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-users"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Nieuwe leerling toevoegen / Klaswissel</h3>
+            <form onsubmit="handleAddStudent(event)">
+              <div class="form-group">
+                <label>Naam leerling (Achternaam Voornaam)</label>
+                <input type="text" id="new-student-name" required placeholder="Bijv. Peeters Jan" />
+              </div>
+              <div class="form-group">
+                <label>Klas</label>
+                <select id="new-student-class" required></select>
+              </div>
+              <button type="submit" class="btn btn-primary">Leerling opslaan</button>
+            </form>
+
+            <hr class="divider" />
+            <h3>Keuzelijst uitbreiden (Reden / Opvolger)</h3>
+            <form onsubmit="handleAddOption(event)">
+              <div class="form-group">
+                <label>Categorie</label>
+                <select id="new-option-cat">
+                  <option value="reden_nablijven">Reden nablijven / sanctie</option>
+                  <option value="opvolger">Opvolger (Gedragscoach)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Label</label>
+                <input type="text" id="new-option-label" required placeholder="Nieuwe optie..." />
+              </div>
+              <button type="submit" class="btn btn-secondary">Toevoegen aan keuzelijst</button>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: NIEUWE MELDING -->
+  <div id="modal-new" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Nieuwe melding registreren</h3>
+        <button class="close-btn" onclick="closeModal('modal-new')">&times;</button>
+      </div>
+      <form onsubmit="handleCreateIncident(event)">
+        <div class="form-row">
+          <div class="form-group">
+            <label>1. Kies klas *</label>
+            <select id="new-class" required onchange="populateStudentDropdown('new-class', 'new-student')"></select>
+          </div>
+          <div class="form-group">
+            <label>2. Kies leerling *</label>
+            <select id="new-student" required></select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Type sanctie / melding *</label>
+            <select id="new-type" required onchange="toggleDynamicFields('new')">
+              <option value="Smarttoestel">Smarttoestel</option>
+              <option value="Nablijven">Nablijven</option>
+              <option value="Ochtendmelding">Ochtendmelding</option>
+              <option value="Uit de klas gezet">Uit de klas gezet</option>
+              <option value="Herstelmoment">Herstelmoment</option>
+              <option value="Joggingbroek">Joggingbroek</option>
+              <option value="Refter">Refter</option>
+              <option value="L-code lesuur 5">L-code lesuur 5</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Datum *</label>
+            <input type="date" id="new-date" required />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group" id="group-new-hour">
+            <label>Lesuur</label>
+            <select id="new-hour">
+              <option value="">-- Niet van toepassing --</option>
+              <option value="1">Lesuur 1</option>
+              <option value="2">Lesuur 2</option>
+              <option value="3">Lesuur 3</option>
+              <option value="4">Lesuur 4</option>
+              <option value="5">Lesuur 5</option>
+              <option value="6">Lesuur 6</option>
+              <option value="7">Lesuur 7</option>
+              <option value="8">Lesuur 8</option>
+            </select>
+          </div>
+          <div class="form-group hidden" id="group-new-hours-total">
+            <label>Aantal uren herstelmoment</label>
+            <input type="number" step="0.5" id="new-hours-total" value="2" />
+          </div>
+          <div class="form-group">
+            <label>Reden</label>
+            <select id="new-reason"></select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Betrokken leerkracht / toezicht</label>
+            <input type="text" id="new-teacher" placeholder="Naam leerkracht" />
+          </div>
+          <div class="form-group">
+            <label>Mail gestuurd door</label>
+            <input type="text" id="new-mail-by" placeholder="Jouw naam / afkorting" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Toegewezen opvolger (optioneel)</label>
+          <select id="new-coach"></select>
+        </div>
+
+        <div class="form-group">
+          <label>Opmerking / Omschrijving gedrag</label>
+          <textarea id="new-remarks" rows="3" placeholder="Wat is er precies gebeurd?"></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" onclick="closeModal('modal-new')">Annuleren</button>
+          <button type="submit" class="btn btn-primary">Melding opslaan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: OPVOLGING BEWERKEN (VOOR OPVOLGERS) -->
+  <div id="modal-edit" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="edit-title">Melding opvolgen</h3>
+        <button class="close-btn" onclick="closeModal('modal-edit')">&times;</button>
+      </div>
+      <form onsubmit="handleUpdateIncident(event)">
+        <input type="hidden" id="edit-id" />
+        <div class="form-row">
+          <div class="form-group">
+            <label>Status</label>
+            <select id="edit-status">
+              <option value="Open">Open</option>
+              <option value="In opvolging">In opvolging</option>
+              <option value="Herplannen / Herkansing">Herplannen / Herkansing</option>
+              <option value="Afgehandeld">Afgehandeld (naar Archief)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Opvolger</label>
+            <select id="edit-coach"></select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Aanwezig op sanctie/moment?</label>
+            <select id="edit-present">
+              <option value="">Nog niet gekend</option>
+              <option value="true">Ja, aanwezig</option>
+              <option value="false">Nee, afwezig</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Herkansing / Nieuwe datum</label>
+            <input type="date" id="edit-reschedule" />
+          </div>
+        </div>
+
+        <div id="edit-ochtend-steps" class="checkbox-bar hidden">
+          <label><input type="checkbox" id="edit-step1" /> Melding 1</label>
+          <label><input type="checkbox" id="edit-step2" /> Melding 2</label>
+          <label><input type="checkbox" id="edit-step3" /> Melding 3</label>
+          <label><input type="checkbox" id="edit-extra" /> Extra afgesproken</label>
+        </div>
+
+        <div class="form-group">
+          <label>Opmerking</label>
+          <textarea id="edit-remarks" rows="2"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label>Afgesproken maatregel door opvolger</label>
+          <textarea id="edit-measure" rows="3" placeholder="Noteer hier de genomen maatregel of afspraken met ouders..."></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" onclick="closeModal('modal-edit')">Sluiten</button>
+          <button type="submit" class="btn btn-primary">Wijzigingen bewaren</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
