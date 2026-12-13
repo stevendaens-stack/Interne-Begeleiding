@@ -2,8 +2,8 @@
 // CONFIGURATIE: VUL HIER JOUW SUPABASE GEGEVENS IN
 // (Te vinden in Supabase onder: Project Settings > API)
 // ============================================================================
-const SUPABASE_URL = 'https://JOUW-PROJECT-ID.supabase.co';
-const SUPABASE_ANON_KEY = 'JOUW-SUPABASE-ANON-PUBLIC-KEY';
+const SUPABASE_URL = 'https://uthigekzbixmrmzlaupp.supabase.co/rest/v1/';
+const SUPABASE_ANON_KEY = 'sb_publishable_Y0u-e0PzjWikJePX_NMPow_1EKSKoKy';
 
 const db = window.supabase.createClient(https://uthigekzbixmrmzlaupp.supabase.co/rest/v1/,sb_publishable_Y0u-e0PzjWikJePX_NMPow_1EKSKoKy);
 
