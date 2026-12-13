@@ -3,7 +3,7 @@
 // (Te vinden in Supabase onder: Project Settings > API)
 // ============================================================================
 const SUPABASE_URL = 'https://uthigekzbixmrmzlaupp.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_Y0u-e0PzjWikJePX_NMPow_1EKSKoKy';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV0aGlnZWt6Yml4bXJtemxhdXBwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxNTUzNjUsImV4cCI6MjExMjczMTM2NX0.n29609fZq6mzK17oJxL4lp_Hc41vZbr7vz0J3P_ZV2I';
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
