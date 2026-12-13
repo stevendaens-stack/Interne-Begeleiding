@@ -221,7 +221,12 @@ function renderIncidents() {
       i.teacher_involved ? `Lkr: ${i.teacher_involved}` : ''
     ].filter(Boolean).join(' • ');
 
-    const presentTxt = i.present === true ? '✅ Ja' : (i.present === false ? '❌ Nee' : '-');
+    let presentTxt = i.present === true ? '✅ Ja' : (i.present === false ? '❌ Nee' : '-');
+    if (i.sanction_type === 'Ochtendmelding') {
+      const doneCount = [i.step_1, i.step_2, i.step_3, i.extra_agreed].filter(Boolean).length;
+      const baseTxt = i.present === true ? '✅ Ja' : (i.present === false ? '❌ Nee' : '');
+      presentTxt = `${baseTxt} (${doneCount}/4)`.trim();
+    };
     const notes = [
       i.remarks ? escapeHtml(i.remarks) : '',
       i.agreed_measure ? `<br><em>Maatregel: ${escapeHtml(i.agreed_measure)}</em>` : ''
