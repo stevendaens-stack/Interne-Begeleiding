@@ -1,6 +1,5 @@
 // ============================================================================
-// CONFIGURATIE: VUL HIER JOUW SUPABASE GEGEVENS IN
-// (Te vinden in Supabase onder: Project Settings > API)
+// CONFIGURATIE: SUPABASE GEGEVENS
 // ============================================================================
 const SUPABASE_URL = 'https://uthigekzbixmrmzlaupp.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV0aGlnZWt6Yml4bXJtemxhdXBwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxNTUzNjUsImV4cCI6MjExMjczMTM2NX0.n29609fZq6mzK17oJxL4lp_Hc41vZbr7vz0J3P_ZV2I';
@@ -115,7 +114,7 @@ async function loadReferenceData() {
   allOptions = optRes.data || [];
 
   // Klassen-dropdowns vullen
-  ['new-class', 'fiche-class', 'new-student-class'].forEach(id => {
+  ['new-class', 'fiche-class', 'new-student-class', 'move-old-class', 'move-new-class'].forEach(id => {
     const sel = document.getElementById(id);
     if (!sel) return;
     sel.innerHTML = '<option value="">-- Kies klas --</option>' +
@@ -212,10 +211,10 @@ function renderIncidents() {
 
   document.getElementById('badge-open').textContent = allIncidents.filter(i => i.status !== 'Afgehandeld').length;
 
-  const tbody = document.getElementById('tbody-open');
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
+  const tbody = document.getElementById('tbody-open');
   tbody.innerHTML = openList.map(i => {
     const details = [
       i.reason ? `<strong>${i.reason}</strong>` : '',
@@ -234,7 +233,6 @@ function renderIncidents() {
       const extraTxt = i.extra_agreed ? ' + extra' : '';
       presentTxt = `${baseTxt} (${filledDates}/3${extraTxt})`.trim();
 
-      // Controleer of 7 dagen na datum van Melding 1 verstreken zijn
       if (i.step_1) {
         const step1Date = new Date(i.step_1);
         step1Date.setHours(0, 0, 0, 0);
@@ -256,33 +254,6 @@ function renderIncidents() {
     return `
       <tr style="${rowHighlight}">
         <td>${i.incident_date}${alertBadge}</td>
-        <td><strong>${escapeHtml(i.class_snapshot)}</strong></td>
-        <td>${escapeHtml(i.students?.full_name || '-')}</td>
-        <td><span class="pill pill-type">${i.sanction_type}</span></td>
-        <td>${details || '-'}</td>
-        <td>${escapeHtml(i.assigned_coach || '-')}</td>
-        <td>${getStatusPill(i.status)}</td>
-        <td>${presentTxt}</td>
-        <td>${notes || '-'}</td>
-        ${isOpvolger ? `<td><button class="btn btn-secondary btn-sm" onclick="openEditModal(${i.id})">Opvolgen</button></td>` : ''}
-      </tr>
-    `;
-  }).join('') || '<tr><td colspan="10">Geen openstaande meldingen gevonden.</td></tr>';
-
-    let presentTxt = i.present === true ? '✅ Ja' : (i.present === false ? '❌ Nee' : '-');
-    if (i.sanction_type === 'Ochtendmelding') {
-      const doneCount = [i.step_1, i.step_2, i.step_3, i.extra_agreed].filter(Boolean).length;
-      const baseTxt = i.present === true ? '✅ Ja' : (i.present === false ? '❌ Nee' : '');
-      presentTxt = `${baseTxt} (${doneCount}/4)`.trim();
-    };
-    const notes = [
-      i.remarks ? escapeHtml(i.remarks) : '',
-      i.agreed_measure ? `<br><em>Maatregel: ${escapeHtml(i.agreed_measure)}</em>` : ''
-    ].join('');
-
-    return `
-      <tr>
-        <td>${i.incident_date}</td>
         <td><strong>${escapeHtml(i.class_snapshot)}</strong></td>
         <td>${escapeHtml(i.students?.full_name || '-')}</td>
         <td><span class="pill pill-type">${i.sanction_type}</span></td>
@@ -385,7 +356,7 @@ function openEditModal(id) {
   document.getElementById('edit-remarks').value = inc.remarks || '';
   document.getElementById('edit-measure').value = inc.agreed_measure || '';
 
- const isOchtend = inc.sanction_type === 'Ochtendmelding';
+  const isOchtend = inc.sanction_type === 'Ochtendmelding';
   document.getElementById('edit-ochtend-steps').classList.toggle('hidden', !isOchtend);
   document.getElementById('edit-step1').value = inc.step_1 || '';
   document.getElementById('edit-step2').value = inc.step_2 || '';
@@ -487,7 +458,6 @@ function loadStudentFiche() {
   const records = allIncidents.filter(i => i.student_id === studentId);
   content.classList.remove('hidden');
 
-  // Tellers per type berekenen
   const counts = {};
   records.forEach(r => { counts[r.sanction_type] = (counts[r.sanction_type] || 0) + 1; });
 
@@ -525,7 +495,7 @@ async function loadUsersForAdmin() {
       <td>
         <select onchange="updateUserRole('${u.id}', this.value)">
           <option value="melder" ${u.role === 'melder' ? 'selected' : ''}>Melder (enkel ingeven)</option>
-          <option value="opvolger" ${u.role === 'opvolger' ? 'selected' : ''}>Opvolger (gedragscoach)</option>
+          <option value="opvolger" ${u.role === 'opvolger' ? 'selected' : ''}>Opvolger (interne begeleiding)</option>
           <option value="beheerder" ${u.role === 'beheerder' ? 'selected' : ''}>Beheerder</option>
         </select>
       </td>
@@ -546,6 +516,25 @@ async function handleAddStudent(e) {
   if (error) return alert('Fout: ' + error.message);
   document.getElementById('new-student-name').value = '';
   alert('Leerling toegevoegd!');
+  await loadReferenceData();
+}
+
+async function handleMoveStudent(e) {
+  e.preventDefault();
+  const studentId = parseInt(document.getElementById('move-student').value);
+  const newClassId = parseInt(document.getElementById('move-new-class').value);
+  if (!studentId || !newClassId) return;
+
+  const { error } = await db
+    .from('students')
+    .update({ class_id: newClassId })
+    .eq('id', studentId);
+
+  if (error) return alert('Fout bij klaswissel: ' + error.message);
+
+  const moveSel = document.getElementById('move-student');
+  if (moveSel) moveSel.innerHTML = '<option value="">-- Kies leerling --</option>';
+  alert('Leerling succesvol overgezet naar de nieuwe klas!');
   await loadReferenceData();
 }
 
