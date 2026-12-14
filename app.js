@@ -369,19 +369,32 @@ function openEditModal(id) {
 async function handleUpdateIncident(e) {
   e.preventDefault();
   const id = parseInt(document.getElementById('edit-id').value);
+  const inc = allIncidents.find(x => x.id === id);
   const presVal = document.getElementById('edit-present').value;
 
+  const step1Date = document.getElementById('edit-step1').value || null;
+  const step2Date = document.getElementById('edit-step2').value || null;
+  const step3Date = document.getElementById('edit-step3').value || null;
+  const extraAgreed = document.getElementById('edit-extra').checked;
+
+  let newStatus = document.getElementById('edit-status').value;
+
+  // Bij Ochtendmelding: als datum Melding 1 is ingevuld en status staat nog op 'Open', automatisch naar 'In opvolging'
+  if (inc && inc.sanction_type === 'Ochtendmelding' && step1Date && newStatus === 'Open') {
+    newStatus = 'In opvolging';
+  }
+
   const updates = {
-    status: document.getElementById('edit-status').value,
+    status: newStatus,
     assigned_coach: document.getElementById('edit-coach').value || null,
     present: presVal === '' ? null : (presVal === 'true'),
     reschedule_date: document.getElementById('edit-reschedule').value || null,
     remarks: document.getElementById('edit-remarks').value.trim() || null,
     agreed_measure: document.getElementById('edit-measure').value.trim() || null,
-    step_1: document.getElementById('edit-step1').value || null,
-    step_2: document.getElementById('edit-step2').value || null,
-    step_3: document.getElementById('edit-step3').value || null,
-    extra_agreed: document.getElementById('edit-extra').checked,
+    step_1: step1Date,
+    step_2: step2Date,
+    step_3: step3Date,
+    extra_agreed: extraAgreed,
     updated_at: new Date().toISOString()
   };
 
