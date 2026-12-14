@@ -385,11 +385,11 @@ function openEditModal(id) {
   document.getElementById('edit-remarks').value = inc.remarks || '';
   document.getElementById('edit-measure').value = inc.agreed_measure || '';
 
-  const isOchtend = inc.sanction_type === 'Ochtendmelding';
+ const isOchtend = inc.sanction_type === 'Ochtendmelding';
   document.getElementById('edit-ochtend-steps').classList.toggle('hidden', !isOchtend);
-  document.getElementById('edit-step1').checked = !!inc.step_1;
-  document.getElementById('edit-step2').checked = !!inc.step_2;
-  document.getElementById('edit-step3').checked = !!inc.step_3;
+  document.getElementById('edit-step1').value = inc.step_1 || '';
+  document.getElementById('edit-step2').value = inc.step_2 || '';
+  document.getElementById('edit-step3').value = inc.step_3 || '';
   document.getElementById('edit-extra').checked = !!inc.extra_agreed;
 
   document.getElementById('modal-edit').classList.remove('hidden');
@@ -407,9 +407,9 @@ async function handleUpdateIncident(e) {
     reschedule_date: document.getElementById('edit-reschedule').value || null,
     remarks: document.getElementById('edit-remarks').value.trim() || null,
     agreed_measure: document.getElementById('edit-measure').value.trim() || null,
-    step_1: document.getElementById('edit-step1').checked,
-    step_2: document.getElementById('edit-step2').checked,
-    step_3: document.getElementById('edit-step3').checked,
+    step_1: document.getElementById('edit-step1').value || null,
+    step_2: document.getElementById('edit-step2').value || null,
+    step_3: document.getElementById('edit-step3').value || null,
     extra_agreed: document.getElementById('edit-extra').checked,
     updated_at: new Date().toISOString()
   };
