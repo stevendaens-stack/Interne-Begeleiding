@@ -213,6 +213,9 @@ function renderIncidents() {
   document.getElementById('badge-open').textContent = allIncidents.filter(i => i.status !== 'Afgehandeld').length;
 
   const tbody = document.getElementById('tbody-open');
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
   tbody.innerHTML = openList.map(i => {
     const details = [
       i.reason ? `<strong>${i.reason}</strong>` : '',
@@ -220,6 +223,51 @@ function renderIncidents() {
       i.hours ? `${i.hours}u` : '',
       i.teacher_involved ? `Lkr: ${i.teacher_involved}` : ''
     ].filter(Boolean).join(' • ');
+
+    let presentTxt = i.present === true ? '✅ Ja' : (i.present === false ? '❌ Nee' : '-');
+    let alertBadge = '';
+    let rowHighlight = '';
+
+    if (i.sanction_type === 'Ochtendmelding') {
+      const filledDates = [i.step_1, i.step_2, i.step_3].filter(Boolean).length;
+      const baseTxt = i.present === true ? '✅ Ja' : (i.present === false ? '❌ Nee' : '');
+      const extraTxt = i.extra_agreed ? ' + extra' : '';
+      presentTxt = `${baseTxt} (${filledDates}/3${extraTxt})`.trim();
+
+      // Controleer of 7 dagen na datum van Melding 1 verstreken zijn
+      if (i.step_1) {
+        const step1Date = new Date(i.step_1);
+        step1Date.setHours(0, 0, 0, 0);
+        const daysSinceStep1 = Math.floor((today - step1Date) / (1000 * 60 * 60 * 24));
+        const isComplete = filledDates === 3 && !i.extra_agreed;
+
+        if (daysSinceStep1 >= 7 && !isComplete) {
+          rowHighlight = 'background-color:#fef2f2;';
+          alertBadge = `<br><span style="display:inline-block;margin-top:4px;padding:2px 6px;border-radius:4px;background:#fee2e2;color:#b91c1c;font-size:0.75rem;font-weight:600;">⚠️ ${daysSinceStep1} dagen sinds melding 1</span>`;
+        }
+      }
+    }
+
+    const notes = [
+      i.remarks ? escapeHtml(i.remarks) : '',
+      i.agreed_measure ? `<br><em>Maatregel: ${escapeHtml(i.agreed_measure)}</em>` : ''
+    ].join('');
+
+    return `
+      <tr style="${rowHighlight}">
+        <td>${i.incident_date}${alertBadge}</td>
+        <td><strong>${escapeHtml(i.class_snapshot)}</strong></td>
+        <td>${escapeHtml(i.students?.full_name || '-')}</td>
+        <td><span class="pill pill-type">${i.sanction_type}</span></td>
+        <td>${details || '-'}</td>
+        <td>${escapeHtml(i.assigned_coach || '-')}</td>
+        <td>${getStatusPill(i.status)}</td>
+        <td>${presentTxt}</td>
+        <td>${notes || '-'}</td>
+        ${isOpvolger ? `<td><button class="btn btn-secondary btn-sm" onclick="openEditModal(${i.id})">Opvolgen</button></td>` : ''}
+      </tr>
+    `;
+  }).join('') || '<tr><td colspan="10">Geen openstaande meldingen gevonden.</td></tr>';
 
     let presentTxt = i.present === true ? '✅ Ja' : (i.present === false ? '❌ Nee' : '-');
     if (i.sanction_type === 'Ochtendmelding') {
